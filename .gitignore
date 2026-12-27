@@ -1,0 +1,16 @@
+# Local builds
+*.exe
+*.pdb
+*.user
+.vs/
+bin/
+obj/
+
+# Machine-specific previews and preferences
+test/
+tests/
+state.txt
+button-order.txt
+*.tmp
+Thumbs.db
+.DS_Store

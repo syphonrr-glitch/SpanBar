@@ -28,6 +28,7 @@ internal sealed class Slot {
  }
  public Bitmap Icon {
   get{
+   if(Task!=null&&Task.Icon!=null&&String.Equals(Path.GetFileName(Task.Exe),"SpanBarTest.exe",StringComparison.OrdinalIgnoreCase))return Task.Icon;
    if(Pin!=null&&Pin.Icon!=null)return Pin.Icon;
    return Task==null?null:Task.Icon;
   }

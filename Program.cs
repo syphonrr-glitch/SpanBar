@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly:AssemblyTitle("SpanBar")]
 [assembly:AssemblyDescription("Two separate displays, one list of windows")]
 [assembly:AssemblyProduct("SpanBar")]
-[assembly:AssemblyVersion("1.4.0.0")]
+[assembly:AssemblyVersion("1.5.0.0")]
 
 static class Program {
  const string key=@"Local\SpanBar.21.73CB35C6";
@@ -45,6 +45,13 @@ static class Program {
    Require(new AppOrder(file).Apply(fake.Select(x=>x==fake[0]?running:x).ToList()).IndexOf(running)==closed.IndexOf(fake[0]),"pin survives launch");
    reload.Reset();Require(new AppOrder(file).Apply(fake).SequenceEqual(fake),"reset order");
    Require(Preview.Smooth(0)==0&&Preview.Smooth(.5)==.5&&Preview.Smooth(1)==1,"fade curve");
+   foreach(var display in new[]{new Rectangle(-1920,0,1920,1080),new Rectangle(0,0,1920,1080),new Rectangle(-2560,-200,2560,1440)}){
+    var full=new Size(display.Width,display.Height-48);
+    Require(Boards.MenuOrigin(display,48,full)==display.Location,"full Start surface");
+    var small=new Rectangle(Boards.MenuOrigin(display,48,new Size(858,890)),new Size(858,890));
+    Require(display.Contains(small)&&small.Bottom==display.Bottom-48&&small.Left-display.Left==display.Right-small.Right,"Start and Search placement");
+   }
+   log.AppendLine("PASS: Start and Search placement on primary, left and offset displays.");
    log.AppendLine("PASS: reorder in both directions, restart, missing and reopened apps, pin launch, reset, opacity curve.");
   }finally{if(File.Exists(file))File.Delete(file);}
  }

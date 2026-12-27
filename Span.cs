@@ -46,16 +46,7 @@ internal static class Settings {
  public static readonly string status=Path.Combine(dir,"state.txt");
  public static bool Enabled{get{return File.Exists(startup);}}
  public static void Link(string link,string args,bool create){
-  if(!create&&!File.Exists(link))return;
-  dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
-  try{
-   dynamic shortcut=shell.CreateShortcut(link);
-   try{
-    if(File.Exists(link)&&!String.Equals((string)shortcut.TargetPath,app,StringComparison.OrdinalIgnoreCase))throw new IOException("The existing shortcut belongs to a different installation.");
-    if(create){shortcut.TargetPath=app;shortcut.Arguments=args;shortcut.WorkingDirectory=Path.GetDirectoryName(app);shortcut.Description=args=="--restore"?"Close SpanBar and return to the normal Windows taskbar":"Use display 1 alone, then extend from display 2 to display 1";shortcut.Save();}
-    else File.Delete(link);
-   }finally{Marshal.ReleaseComObject(shortcut);}
-  }finally{Marshal.ReleaseComObject(shell);}
+  StartLinks.Write(link,args,args=="--restore"?"Close SpanBar and return to the normal Windows taskbar":"Use display 1 alone, then extend from display 2 to display 1",create);
  }
  public static void Startup(bool yes){Link(startup,"--silent",yes);}
  public static void Install(){Link(normal,"",true);Link(restore,"--restore",true);Startup(true);}
@@ -329,12 +320,14 @@ internal class SpanContext:ApplicationContext {
  }
  void Menu(Slot s,bool more){
   if(menuShowing||closing)return;
-  var cm=new ContextMenuStrip{ShowImageMargin=true,Font=SystemFonts.MenuFont};
-  cm.RenderMode=ToolStripRenderMode.System;
-  if(more&&layout!=null){
+  if(more&&(layout==null||pair==null||slots.Count<=layout.Used))return;
+  var flyout=more?new MoreMenu(light,pair.Bar.Height,slots.Count-layout.Used):null;
+  ContextMenuStrip cm=flyout??new ContextMenuStrip{ShowImageMargin=true,Font=SystemFonts.MenuFont,RenderMode=ToolStripRenderMode.System};
+  if(more){
    foreach(var item in slots.Skip(layout.Used)){
     var entry=item;
-    cm.Items.Add(Clean(entry.Label),entry.Icon,delegate{if(entry.Task!=null)Win.Activate(entry.Task.H);else if(entry.Pin!=null)Launch(entry);});
+    var icon=entry.Task!=null&&entry.Task.Icon!=null?entry.Task.Icon:entry.Icon;
+    flyout.AddWindow(entry.Label,icon,delegate{if(entry.Task!=null)Win.Activate(entry.Task.H);else if(entry.Pin!=null)Launch(entry);});
    }
   }else if(s!=null&&s.Kind==null){
    if(s.Task!=null){
@@ -358,6 +351,7 @@ internal class SpanContext:ApplicationContext {
   var startup=new ToolStripMenuItem("Start when I sign in"){Checked=Settings.Enabled};
   startup.Click+=delegate{try{Settings.Startup(!Settings.Enabled);}catch(Exception e){MessageBox.Show(e.Message,"SpanBar");}};
   cm.Items.Add(startup);
+    cm.Items.Add(StartLinks.Label("SpanBar"),null,delegate{StartLinks.Toggle("SpanBar","Extend the taskbar across two displays");});
   var reset=new ToolStripMenuItem("Reset app order"){Enabled=saved.Count!=0};
   reset.Click+=delegate{SaveOrder(null);};
   cm.Items.Add(reset);
@@ -368,7 +362,8 @@ internal class SpanContext:ApplicationContext {
   }
   cm.Closed+=delegate{menuShowing=false;left.BeginInvoke((Action)delegate{cm.Dispose();});};
   menuShowing=true;
-  cm.Show(Cursor.Position,ToolStripDropDownDirection.AboveRight);
+  if(more)flyout.OpenAt(right.RectangleToScreen(right.Parts.Last().Box),pair.Second);
+  else cm.Show(Cursor.Position,ToolStripDropDownDirection.AboveRight);
  }
  DateTime pauseUntil=DateTime.MinValue;
 }
